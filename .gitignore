@@ -50,3 +50,4 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+Rustems/src-tauri/resources/DirectML.dll

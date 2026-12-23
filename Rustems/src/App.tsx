@@ -3,7 +3,7 @@ import {
   useStemPlayer,
   listDeviceTracks,
   deleteTrack,
-  //deleteAlbum,
+  deleteAlbum,
 } from "./hooks/useStemPlayer.js";
 import type { AlbumInfo, TrackInfo } from "./hooks/useStemPlayer.js";
 import { useEffect, useRef, useState } from "react";
@@ -326,7 +326,7 @@ export default function App() {
       await message(`Delete failed: ${err}`, { title: "Error", kind: "error" });
     }
   };
-  /*
+  
   const handleDeleteAlbum = async (albumId: string) => {
     const yes = await confirm(
       `Delete entire album ${albumId} and all its tracks? This cannot be undone.`,
@@ -341,7 +341,7 @@ export default function App() {
       await message(`Delete failed: ${err}`, { title: "Error", kind: "error" });
     }
   };
-  */
+  
 
   const handlePickAndSplit = async () => {
     const selected = await open({
@@ -539,7 +539,7 @@ export default function App() {
             background: "#1f180d", borderRadius: 6, padding: "10px 14px",
             border: "1px solid #4a3820",
           }}>
-            <strong>One-time setup:</strong> The AI model (~100 MB) needs to be
+            <strong>One-time setup:</strong> The AI model (~200 MB) needs to be
             downloaded before splitting works. This only happens once.
             <div style={{ marginTop: 8 }}>
               <button onClick={handleDownloadModel} style={{ fontSize: 12 }}>
@@ -551,7 +551,7 @@ export default function App() {
 
         {splitterStatus === "downloading" && (
           <div style={{ fontSize: 12, color: "orange", marginBottom: 12 }}>
-            <Spinner /> Downloading model (~100 MB) - please stay connected…
+            <Spinner /> Downloading model (~200 MB) - please stay connected…
           </div>
         )}
 
@@ -782,6 +782,7 @@ export default function App() {
                 <span style={{ fontWeight: 600, fontSize: 14, color: "#fff" }}>
                   {album.album_id}
                 </span>
+                <button onClick={() => handleDeleteAlbum(album.album_id)}>Delete album</button>
               </div>
               {album.tracks.map((track: TrackInfo) => (
                 <div

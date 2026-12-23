@@ -27,6 +27,7 @@ pub fn run() {
             usb::upload_stems,
             usb::list_device_tracks,
             usb::delete_track,
+            usb::delete_album,
             usb::disconnect_device,
             usb::get_storage_info,
             splitter::check_splitter,

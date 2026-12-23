@@ -18,7 +18,7 @@
     const CTRL_PING: u8          = 0x03; // GET_TRACKS_INFO
     const CTRL_REQUEST_ALBUM: u8 = 0x05; // GET_ALBUM_CONFIG
     const CTRL_REQUEST_TRACK: u8 = 0x06; // GET_TRACK_CONFIG
- // const CTRL_DELETE_ALBUM: u8  = 0x09; // DELETE_ALBUM
+    const CTRL_DELETE_ALBUM: u8  = 0x09; // DELETE_ALBUM
     const CTRL_DELETE_TRACK: u8  = 0x0A; // DELETE_TRACK
     const CTRL_WRITE_ALBUM: u8 = 0x08; // Prepare device to receive album write
 
@@ -1091,19 +1091,39 @@
         let json = format!("{{\"album\":\"{}\",\"track\":\"{}\"}}", album_id, track_id);
         do_delete(handle, 0x01, 0x81, CTRL_DELETE_TRACK, &json)
     }
-    /*
+    
     // Delete an entire album and all its tracks from the device.
     #[tauri::command]
     pub fn delete_album(
         album_id: String,
         state: tauri::State<'_, DeviceState>,
     ) -> Result<(), String> {
+        if album_id == RECORD_ALBUM {
+            return Err("RECORD can't be deleted".into());
+        }
         let guard = state.0.lock().map_err(|_| "Mutex poisoned".to_string())?;
         let handle = guard.as_ref().ok_or("Device not connected")?;
+        let mut previous = usize::MAX;
+
+        loop {
+            let albums = do_list_tracks(handle, 0x01, 0x81)?;
+            let Some(album) = albums.iter().find(|a| a.album_id == album_id) else {
+                return Ok(()); // album disappeared with its last track
+            };
+            let Some(track) = album.tracks.first() else { break };
+            if album.tracks.len() >= previous {
+                return Err("Track count didn't drop after delete".into());
+            }
+            previous = album.tracks.len();
+
+            let json = format!("{{\"album\":\"{}\",\"track\":\"{}\"}}", album_id, track.track_id);
+            do_delete(handle, 0x01, 0x81, CTRL_DELETE_TRACK, &json)?;
+        }
+
+        // Album is empty but still listed
         let json = format!("{{\"album\":\"{}\"}}", album_id);
         do_delete(handle, 0x01, 0x81, CTRL_DELETE_ALBUM, &json)
     }
-    */
 
     // Query device storage (values are in kilobytes as reported by device).
     #[tauri::command]

@@ -11,7 +11,7 @@ A desktop app for splitting any song into stems and uploading them to a compatib
 
 Rustems has two main uses:
 
-**Stem splitting** - pick any audio file (MP3, WAV, FLAC, AAC, OGG, M4A) and split it locally into four stems: vocals, drums, bass, and melody. Splitting runs entirely on your machine using the `htdemucs` model via ONNX Runtime. No audio is sent to any server. GPU is used with CPU automatically if available; splitting typically takes 1–3 minutes per track.
+**Stem splitting** - pick any audio file (MP3, WAV, FLAC, AAC, OGG, M4A) and split it locally into four stems: vocals, drums, bass, and melody. Splitting runs entirely on your machine using the `htdemucs` model via ONNX Runtime. No audio is sent to any server. The GPU is used automatically if available, otherwise the CPU. Splitting typically takes 2–5 minutes per track.
 
 **Device management** - connect a compatible Kano Stem Player, browse the tracks already on it, upload new stem sets, and delete tracks or entire albums. Rustems communicates with the device directly over USB using a binary protocol.
 
@@ -32,32 +32,39 @@ After splitting, you can preview the stems with per-stem volume sliders, export 
 
 ---
 
-## Requirements
-
 ### Building from source
 
-- [Rust](https://rustup.rs) (stable, 1.77+)
-- [Node.js](https://nodejs.org) (18+) and npm
-- [Tauri prerequisites](https://tauri.app/start/prerequisites/) for Windows (WebView2)
-- [Latest Visual Studio Community 2022/2026](https://visualstudio.microsoft.com/insiders/) (17.14.27/18.3.2 +)
+- [Rust](https://rustup.rs) (latest stable)
+- [Node.js](https://nodejs.org) (22.12+) and npm
+- [Visual Studio 2022 17.14.27+ or 2026 18.3.2+](https://visualstudio.microsoft.com/downloads/) with the **Desktop development with C++** workload
+- [WebView2](https://tauri.app/start/prerequisites/) (preinstalled on most Windows 10/11 systems)
 
-### Windows
+### Usb driver
 
 No driver installation was needed during development. If the app fails to detect your device, try installing the WinUSB driver via [Zadig](https://zadig.akeo.ie).
 
 ---
 
-## Building
+## Build
 
 ```bash
 # Install frontend dependencies
-npm install
+cd Rustems & npm ci
 
 # Run in development mode
 npm run tauri dev
 
 # Build a release binary for your platform
 npm run tauri build
+```
+### Using a modified LAME or libusb
+
+Point Cargo at your local copy of the `-sys` crate in `src-tauri/Cargo.toml`, then rebuild:
+
+```toml
+[patch.crates-io]
+mp3lame-sys = { path = "../vendor/mp3lame-sys" }
+libusb1-sys = { path = "../vendor/libusb1-sys" }
 ```
 
 ---
@@ -127,10 +134,15 @@ Rustems is provided under the MIT license. Please refer to the LICENSE file for 
 
 ## Third-party notices
 
-This application links against the following LGPL-licensed libraries:
+- **LAME** (LGPL), via `mp3lame-encoder` and `mp3lame-sys` (LGPL-3.0)
+- **libusb** (LGPL-2.1), via `rusb`
+- **Symphonia** (MPL-2.0)
+- **ONNX Runtime** (MIT)
+- **DirectML** (Microsoft license terms)
+- **HTDemucs model** by Meta, downloaded on first use
 
-- **libmp3lame** via [`mp3lame-encoder`](https://crates.io/crates/mp3lame-encoder) - LGPL-3.0
+Exact crate versions are listed in `src-tauri/Cargo.lock`.
 
-Audio decoding is provided by [Symphonia](https://github.com/pdeljanov/Symphonia) - MPL-2.0.
+## Affiliations
 
-Source code for these components is available at their respective repositories linked above.
+Not affiliated with or endoresed by Kano.
