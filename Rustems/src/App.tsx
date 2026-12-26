@@ -96,6 +96,7 @@ export default function App() {
   const [storage, setStorage] = useState<StorageInfo | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [newAlbum, setNewAlbum] = useState(false);
+  const [tab, setTab] = useState<"split" | "manual">("split");
 
   // Refs so the polling closure always sees current values without re-registering
   const connectedRef = useRef(connected);
@@ -261,9 +262,9 @@ export default function App() {
   const handlePickAndLoad = async () => {
     const selectedFolder = await pickFolder();
     if (!selectedFolder) return;
+    setSplitResult(null); // hides Export for manual folders
     setFolder(selectedFolder);
-    const parts = selectedFolder.replace(/\\/g, "/").split("/");
-    setTrackName(parts[parts.length - 1] ?? "");
+    setTrackName(selectedFolder.replace(/\\/g, "/").split("/").pop() ?? "");
     await loadSong(selectedFolder);
   };
 
@@ -292,7 +293,7 @@ export default function App() {
     try {
       await invoke("upload_stems", {
         folder,
-        trackName: trackName.trim() || undefined,
+        trackName: trackName.trim(),
         newAlbum,
       });
       await message("Upload complete!", { title: "Rustems", kind: "info" });
@@ -359,11 +360,10 @@ export default function App() {
     setSplitting(true);
     setSplitResult(null);
     try {
-      const result = await invoke<SplitResult>("split_stems", {
-        inputPath: selected,
-      });
+      const result = await invoke<SplitResult>("split_stems", { inputPath: selected });
       setSplitResult(result);
-      setSplitTrackName(result.track_name);
+      setFolder(result.output_dir);
+      setTrackName(result.track_name);
       await loadSong(result.output_dir);
     } catch (err) {
       await message(`Splitting failed: ${err}`, {
@@ -498,7 +498,7 @@ export default function App() {
         {connected && storage && <StorageBar storage={storage} />}
       </section>
 
-      {/* Stem Splitter */}
+      {/* Stems */}
       <section
         style={{
           marginBottom: 24,
@@ -509,244 +509,125 @@ export default function App() {
           boxShadow: "0 4px 24px rgba(0,0,0,0.5)",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: 10,
-          }}
-        >
-          <h2
-            style={{
-              fontSize: 18,
-              margin: 0,
-              fontFamily: "sans-serif",
-              color: "#ffffff",
-              letterSpacing: "0.04em",
-              fontWeight: 700,
-            }}
-          >
-            Stem Splitter
-          </h2>
-          <SplitterBadge status={splitterStatus} detail={splitterDetail} />
-        </div>
-
-        {/* Setup instructions when missing */}
-        {splitterStatus === "needs-download" && (
-          <div style={{
-            fontSize: 12, color: "orange", marginBottom: 12,
-            background: "#1f180d", borderRadius: 6, padding: "10px 14px",
-            border: "1px solid #4a3820",
-          }}>
-            <strong>One-time setup:</strong> The AI model (~200 MB) needs to be
-            downloaded before splitting works. This only happens once.
-            <div style={{ marginTop: 8 }}>
-              <button onClick={handleDownloadModel} style={{ fontSize: 12 }}>
-                Download model
-              </button>
-            </div>
-          </div>
-        )}
-
-        {splitterStatus === "downloading" && (
-          <div style={{ fontSize: 12, color: "orange", marginBottom: 12 }}>
-            <Spinner /> Downloading model (~200 MB) - please stay connected…
-          </div>
-        )}
-
-        {splitterStatus === "missing" && (
-          <div style={{
-            fontSize: 12, color: "#f99", marginBottom: 12,
-            background: "#1f0d0d", borderRadius: 6, padding: "10px 14px",
-            border: "1px solid #4a2020",
-          }}>
-            <strong>Download failed.</strong> Check your connection and try again.
-            <div style={{ marginTop: 8 }}>
-              <button onClick={handleDownloadModel} style={{ fontSize: 12 }}>
-                Retry download
-              </button>
-            </div>
-          </div>
-        )}
-
-        <p style={{ fontSize: 12, color: "#666", margin: "0 0 12px" }}>
-          Split any song into 4 stems locally. CPU splitting takes 1-3 min per
-          track. GPU is used automatically if available.
-        </p>
-
-        <button
-          onClick={handlePickAndSplit}
-          disabled={splitting || splitterStatus !== "ok"}
-        >
-          {splitting ? "Splitting…" : "Pick file & split"}
-        </button>
-
-        {splitting && (
-          <span style={{ marginLeft: 12, fontSize: 13, color: "orange" }}>
-            <Spinner /> Splitting stems - this may take a minute…
-          </span>
-        )}
-
-        {/* Split result card */}
-        {splitResult && !splitting && (
-          <div
-            style={{
-              marginTop: 14,
-              border: "1px solid #333",
-              borderRadius: 6,
-              padding: 14,
-              background: "#1a1a1a",
-            }}
-          >
-            <div
+        {/* Tabs */}
+        <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #333", marginBottom: 14 }}>
+          {([["split", "Split a song"], ["manual", "Manual upload"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              disabled={splitting}
               style={{
-                fontSize: 13,
-                color: "#ccc",
-                marginBottom: 8,
-                fontWeight: 600,
+                background: "none",
+                border: "none",
+                borderBottom: `2px solid ${tab === id ? "orange" : "transparent"}`,
+                borderRadius: 0,
+                boxShadow: "none",
+                color: tab === id ? "#fff" : "#777",
+                fontWeight: 700,
               }}
             >
-              Split complete
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "split" ? (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+              <span style={{ fontSize: 12, color: "#666" }}>
+                Split any song into 4 stems locally.
+              </span>
+              <SplitterBadge status={splitterStatus} detail={splitterDetail} />
             </div>
 
-            {/* Preview */}
-            <div style={{ marginBottom: 10 }}>
-              <span style={{ fontSize: 12, color: "#666", marginRight: 8 }}>
-                Preview:
+            {(splitterStatus === "needs-download" || splitterStatus === "missing") && (
+              <div style={{ fontSize: 12, color: "orange", marginBottom: 12 }}>
+                {splitterStatus === "missing"
+                  ? "Download failed. Check your connection and try again. "
+                  : "One-time setup: download the AI model (~200 MB). "}
+                <button onClick={handleDownloadModel} style={{ fontSize: 12 }}>
+                  {splitterStatus === "missing" ? "Retry download" : "Download model"}
+                </button>
+              </div>
+            )}
+
+            {splitterStatus === "downloading" && (
+              <div style={{ fontSize: 12, color: "orange", marginBottom: 12 }}>
+                <Spinner /> Downloading model (~200 MB)…
+              </div>
+            )}
+
+            <button
+              onClick={handlePickAndSplit}
+              disabled={splitting || uploading || splitterStatus !== "ok"}
+            >
+              {splitting ? "Splitting…" : "Pick file & split"}
+            </button>
+            {splitting && (
+              <span style={{ marginLeft: 12, fontSize: 13, color: "orange" }}>
+                <Spinner /> Splitting stems…
               </span>
-              <button onClick={play} style={{ marginRight: 6, fontSize: 12 }}>
-                ▶ Play
-              </button>
-              <button onClick={pause} style={{ fontSize: 12 }}>
-                ⏸ Pause
-              </button>
-            </div>
-            <div style={{ display: "flex", gap: 40, marginBottom: 14 }}>
+            )}
+          </>
+        ) : (
+          <>
+            <p style={{ fontSize: 12, color: "#666", margin: "0 0 12px" }}>
+              Pick a folder containing <code>melody</code>,{" "}
+              <code>vocals</code>, <code>bass</code> and <code>drums</code> as MP3 or WAV.
+            </p>
+            <button onClick={handlePickAndLoad} disabled={splitting || uploading}>
+              Select Stem Folder
+            </button>
+          </>
+        )}
+
+        {/* Shared player */}
+        {folder && !splitting && (
+          <div style={{ marginTop: 16, borderTop: "1px solid #333", paddingTop: 14 }}>
+            <p style={{ fontSize: 12, color: "#666", marginTop: 0 }}>Loaded: {folder}</p>
+            <button onClick={play} style={{ marginRight: 8 }}>▶ Play</button>
+            <button onClick={pause}>⏸ Pause</button>
+
+            <div
+              style={{
+                display: "flex",
+                gap: 40,
+                margin: "16px 0",
+                opacity: uploading ? 0.5 : 1,
+                pointerEvents: uploading ? "none" : "auto",
+              }}
+            >
               <StemSlider stem="drums" />
               <StemSlider stem="bass" />
               <StemSlider stem="melody" />
               <StemSlider stem="vocals" />
             </div>
 
-            {/* Track name + upload */}
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <label style={{ fontSize: 12, color: "#888" }}>Track name:</label>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <label style={{ fontSize: 13 }}>Track name:</label>
               <input
                 type="text"
-                value={splitTrackName}
-                onChange={(e) => setSplitTrackName(e.target.value)}
-                style={{ padding: "4px 8px", width: 200, fontSize: 13 }}
+                value={trackName}
+                onChange={(e) => setTrackName(e.target.value)}
+                style={{ padding: "4px 8px", width: 220 }}
               />
-              <button
-                onClick={handleUploadSplit}
-                disabled={uploading || !connected}
-                style={{
-                  background: connected ? "#222" : "#1a1a1a",
-                  color: connected ? "#eee" : "#555",
-                  border: `1px solid ${connected ? "#444" : "#333"}`,
-                  cursor: connected ? "pointer" : "not-allowed",
-                }}
-              >
+              <label style={{ fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={newAlbum}
+                  onChange={(e) => setNewAlbum(e.target.checked)}
+                />
+                Create new album
+              </label>
+              <button onClick={handleUpload} disabled={!connected || uploading}>
                 {uploading ? "Uploading…" : "Upload to device"}
               </button>
-
-              <button
-                onClick={handleExportStems}
-                style={{
-                  background: "#151525",
-                  color: "#88aaff",
-                  border: "1px solid #2a2a4a",
-                  cursor: "pointer",
-                }}
-              >
-                Export to folder…
-              </button>
+              {splitResult && <button onClick={handleExportStems}>Export to folder…</button>}
               {!connected && (
-                <span style={{ fontSize: 11, color: "#555" }}>
-                  Connect a device first
-                </span>
+                <span style={{ fontSize: 11, color: "#555" }}>Connect a device first</span>
               )}
             </div>
           </div>
-        )}
-      </section>
-
-      {/* Manual stem preview & upload */}
-      <section style={{ marginBottom: 32 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 4 }}>Manual Upload</h2>
-        <p style={{ fontSize: 12, color: "#666", margin: "0 0 10px" }}>
-          Pick a folder containing <code>melody.mp3</code>,{" "}
-          <code>vocals.mp3</code>, <code>bass.mp3</code>, <code>drums.mp3</code>
-          .
-        </p>
-        <button onClick={handlePickAndLoad}>Select Stem Folder</button>
-        {folder && (
-          <p style={{ marginTop: 8, fontSize: 12, color: "#666" }}>
-            Loaded: {folder}
-          </p>
-        )}
-        <div style={{ marginTop: 10 }}>
-          <button onClick={play} style={{ marginRight: 8 }}>
-            ▶ Play
-          </button>
-          <button onClick={pause}>⏸ Pause</button>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            gap: 40,
-            marginTop: 16,
-            opacity: uploading ? 0.5 : 1,
-            pointerEvents: uploading ? "none" : "auto",
-          }}
-        >
-          <StemSlider stem="drums" />
-          <StemSlider stem="bass" />
-          <StemSlider stem="melody" />
-          <StemSlider stem="vocals" />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            alignItems: "center",
-            marginTop: 14,
-            marginBottom: 10,
-          }}
-        >
-          <label style={{ fontSize: 13 }}>Track name:</label>
-          <input
-            type="text"
-            value={trackName}
-            onChange={(e) => setTrackName(e.target.value)}
-            placeholder="e.g. My Song"
-            style={{ padding: "4px 8px", width: 220 }}
-          />
-        </div>
-        <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-          <input
-            type="checkbox"
-            checked={newAlbum}
-            onChange={(e) => setNewAlbum(e.target.checked)}
-          />
-          Create new album
-        </label>
-        <button
-          onClick={handleUpload}
-          disabled={!folder || !selectedDevice || uploading}
-        >
-          {uploading ? "Uploading…" : "Upload Stems"}
-        </button>
-        {uploading && (
-          <span style={{ marginLeft: 12, color: "orange" }}>Please wait…</span>
         )}
       </section>
 
